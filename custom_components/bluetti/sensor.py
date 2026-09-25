@@ -29,6 +29,11 @@ SENSOR_MAP: dict[str, BaseSensorMetaInfo] = {
         "state_class":SensorStateClass.MEASUREMENT,
         "unit": PERCENTAGE
     },
+    "SensorDeviceClass.VOLTAGE":{
+        "device_class":SensorDeviceClass.VOLTAGE,
+        "state_class":SensorStateClass.MEASUREMENT,
+        "unit": "V"
+    },
     "SensorDeviceClass.ENUM":{
         "device_class":SensorDeviceClass.ENUM,
         "state_class": None,
@@ -156,7 +161,19 @@ class BluettiSensor(SensorEntity):
         return self._state_obj.fn_value
 
     @property
+    def icon(self) -> str | None:
+        if self._state_obj.fn_code.startswith("IotBatteryPack"):
+            if self._state_obj.fn_code.endswith("Voltage"):
+                return "mdi:flash"
+            if self._state_obj.fn_code.endswith("Level"):
+                return "mdi:battery"
+        return self._attr_icon
+
+    @property
     def available(self) -> bool:
+        if self._state_obj.fn_code.startswith("Iot"):
+            return self._device.iot_available and self._state_obj.fn_value is not None
+
     #    # 如果设备离线，直接不可用
     #     if not self._device.online:
     #         return False

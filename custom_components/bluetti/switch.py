@@ -49,6 +49,8 @@ async def async_setup_entry(
         for state in device.states:
             # print(f'fn_type= {state.fn_type}, fn_name = {state.fn_name}, fn_code = {state.fn_code}')
             if state.fn_type == "SWITCH":
+                if state.fn_code.startswith("Iot") and not device.iot_entity_supported(state.fn_code):
+                    continue
                 entities.append(BluettiSwitch(hass,device, state)) 
 
     if entities:
@@ -109,6 +111,10 @@ class BluettiSwitch(SwitchEntity):
         # power_state = self._device.get_state("SetCtrlPowerOn")
         # return power_state and power_state.fn_value == "1"
         # 如果当前是电源开关自己，则不受限制
+        if self._state_obj.fn_code == "IotTimeOfUse":
+            return self._device.iot_time_of_use_available()
+        if self._state_obj.fn_code == "IotGridCharge":
+            return self._device.iot_available and self._state_obj.fn_value is not None
         if self._state_obj.fn_code == "SetCtrlPowerOn":
             return True
         # 如果设备离线，直接不可用
@@ -118,10 +124,28 @@ class BluettiSwitch(SwitchEntity):
     def is_on(self) -> bool:
         return self._state_obj.fn_value == "1"
 
+    @property
+    def icon(self):
+        if self._state_obj.fn_code in ("IotGridCharge", "IotTimeOfUse"):
+            return "mdi:toggle-switch" if self.is_on else "mdi:toggle-switch-off-outline"
+        return self._attr_icon
+
     async def async_turn_on(self, **kwargs):
+        if self._state_obj.fn_code == "IotGridCharge":
+            await self._device.set_iot_control("grid_charge", 1)
+            return
+        if self._state_obj.fn_code == "IotTimeOfUse":
+            await self._device.set_iot_control("time_of_use", 1)
+            return
         await self._device.set_state_value(self._state_obj.fn_code, "1")
 
     async def async_turn_off(self, **kwargs):
+        if self._state_obj.fn_code == "IotGridCharge":
+            await self._device.set_iot_control("grid_charge", 0)
+            return
+        if self._state_obj.fn_code == "IotTimeOfUse":
+            await self._device.set_iot_control("time_of_use", 0)
+            return
         await self._device.set_state_value(self._state_obj.fn_code, "0")
 
     async def async_added_to_hass(self):

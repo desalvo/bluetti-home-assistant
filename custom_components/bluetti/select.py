@@ -27,6 +27,10 @@ async def async_setup_entry(
             if state.fn_type == 'SELECT' and state.support_mode_values:
                 entities.append(BluettiSelect(device, state))
 
+        if device.iot_time_settings_supported():
+            for slot in range(1, 7):
+                entities.append(BluettiTimeSlotTypeSelect(device, slot))
+
     if entities:
         async_add_entities(entities)
 
@@ -97,6 +101,48 @@ class BluettiSelect(SelectEntity):
                 await self._device.set_state_value(self._state_obj.fn_code, v["code"])
                 return
         raise ValueError(f"Invalid option {option} for {self._state_obj.fn_code}")
+
+    async def async_added_to_hass(self):
+        self._device.register_callback(self.async_write_ha_state)
+
+    async def async_will_remove_from_hass(self):
+        self._device.remove_callback(self.async_write_ha_state)
+
+class BluettiTimeSlotTypeSelect(SelectEntity):
+    """Type selector for one Time Settings slot."""
+
+    should_poll = False
+    _attr_icon = "mdi:clock-outline"
+
+    def __init__(self, device: BluettiDevice, slot: int):
+        self._device = device
+        self._slot = slot
+        self._attr_unique_id = f"{device.device_id}_TimeSetting{slot}Type"
+        self._attr_name = f"{device.name} Time Setting {slot} Type"
+        self._attr_options = (
+            device._iot_client.get_time_slot_type_options(device)
+            if device._iot_client is not None
+            else []
+        )
+        self._attr_device_info = {
+            "identifiers": {(DOMAIN, device.device_id)},
+            "name": device.name,
+            "manufacturer": device.manufacturer,
+            "model": device.model,
+        }
+
+    @property
+    def available(self) -> bool:
+        return self._device.iot_time_settings_available()
+
+    @property
+    def current_option(self) -> str | None:
+        return self._device.iot_time_slot_type(self._slot)
+
+    async def async_select_option(self, option: str) -> None:
+        if option not in self._attr_options:
+            raise ValueError(f"Invalid Time Setting type: {option}")
+        await self._device.set_iot_time_slot_type(self._slot, option)
 
     async def async_added_to_hass(self):
         self._device.register_callback(self.async_write_ha_state)

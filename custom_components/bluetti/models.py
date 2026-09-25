@@ -43,6 +43,23 @@ class BluettiData:
             )
             for dev in devices or []
         ]
+
+        # Advanced IoT entities are cloud-only and are exposed only after
+        # runtime register discovery confirms support.
+        for device in self.devices:
+            if device.control_mode != ControlMode.CLOUD:
+                continue
+            for fn_code, fn_name, fn_type in (
+                ("IotGridCharge", "Charging Switch", "SWITCH"),
+                ("IotTimeOfUse", "Time of Use", "SWITCH"),
+                ("IotGridMaxCurrent", "Max. Grid Input Current", "NUMBER"),
+            ):
+                if device.get_state(fn_code) is None:
+                    device.states.append(BluettiState(
+                        fn_code=fn_code, fn_name=fn_name, fn_value=None,
+                        fn_type=fn_type, sensor_info=None,
+                    ))
+
         self.loop = hass.loop
 
 
@@ -63,7 +80,26 @@ class BluettiData:
 
         res = json.loads(message)
         # load api
-        sn = res["data"]["message"]["deviceSn"]
+        data = res.get("data") if isinstance(res, dict) else None
+        if not isinstance(data, dict):
+            __LOGGER__.warning("Ignoring BLUETTI WebSocket message without data object")
+            return
+
+        # BLUETTI currently emits both envelope layouts:
+        #   legacy: data.message.deviceSn
+        #   current: data.deviceSn, data.messageType, data.payload
+        nested_message = data.get("message")
+        if isinstance(nested_message, dict):
+            sn = nested_message.get("deviceSn")
+        else:
+            sn = data.get("deviceSn")
+
+        if not sn:
+            __LOGGER__.debug(
+                "Ignoring BLUETTI WebSocket message without deviceSn: messageType=%s",
+                data.get("messageType"),
+            )
+            return
 
         device = self.get_device_by_sn(sn)
         if device and device.control_mode != ControlMode.BLE:
@@ -183,6 +219,7 @@ class BluettiDevice:
         ]
 
         self._api_client = api_client
+        self._iot_client = None
         self.device_reader = None
         self._bleClient = None
         self.proto_file_url = proto_file_url
@@ -261,6 +298,78 @@ class BluettiDevice:
 
         # state.set_value(value)
         await self.publish_updates()
+
+    @property
+    def iot_available(self) -> bool:
+        return self._iot_client is not None and self._iot_client.connected
+
+    def iot_entity_supported(self, fn_code: str) -> bool:
+        return self._iot_client is not None and self._iot_client.entity_supported(self, fn_code)
+
+    @property
+    def iot_battery_pack_max(self) -> int:
+        return 0 if self._iot_client is None else self._iot_client.get_battery_pack_max(self)
+
+    def ensure_iot_battery_states(self) -> None:
+        if self._iot_client is None:
+            return
+        for pack in range(1, self.iot_battery_pack_max + 1):
+            for suffix, name, sensor_type, unit in (
+                ("Level", f"Battery Pack {pack} Level", "SensorDeviceClass.BATTERY", "%"),
+                ("Voltage", f"Battery Pack {pack} Voltage", "SensorDeviceClass.VOLTAGE", "V"),
+            ):
+                fn_code = f"IotBatteryPack{pack}{suffix}"
+                if self.get_state(fn_code) is None:
+                    self.states.append(BluettiState(
+                        fn_code=fn_code, fn_name=name, fn_value=None, fn_type="SENSOR",
+                        sensor_info={"sensorType": sensor_type, "unit": unit},
+                    ))
+
+    async def set_iot_control(self, control: str, value: int | float):
+        if self._iot_client is None:
+            raise RuntimeError("BLUETTI IoT MQTT client is not configured")
+        await self._iot_client.async_write_control(self, control, value)
+
+    def iot_time_of_use_available(self) -> bool:
+        return self._iot_client is not None and self._iot_client.time_of_use_available(self)
+
+    def iot_time_settings_supported(self) -> bool:
+        return self._iot_client is not None and self._iot_client.time_settings_supported(self)
+
+    def iot_time_settings_available(self) -> bool:
+        return self._iot_client is not None and self._iot_client.time_settings_available(self)
+
+    def iot_time_setting_range(self, slot: int) -> str | None:
+        return None if self._iot_client is None else self._iot_client.get_time_setting_range(self, slot)
+
+    async def set_iot_time_setting_range(self, slot: int, value: str) -> None:
+        if self._iot_client is None:
+            raise RuntimeError("BLUETTI IoT MQTT client is not configured")
+        await self._iot_client.async_write_time_setting_range(self, slot, value)
+
+    def iot_time_slot_type(self, slot: int) -> str | None:
+        return None if self._iot_client is None else self._iot_client.get_time_slot_type(self, slot)
+
+    async def set_iot_time_slot_type(self, slot: int, slot_type: str) -> None:
+        if self._iot_client is None:
+            raise RuntimeError("BLUETTI IoT MQTT client is not configured")
+        await self._iot_client.async_write_time_slot_type(self, slot, slot_type)
+
+    async def async_iot_state_update(self, fn_code: str, value):
+        state = self.get_state(fn_code)
+        if state is not None:
+            state.fn_value = str(value)
+            await self.publish_updates()
+
+    async def async_iot_battery_pack_unavailable(self, pack: int):
+        changed = False
+        for suffix in ("Level", "Voltage"):
+            state = self.get_state(f"IotBatteryPack{pack}{suffix}")
+            if state is not None and state.fn_value is not None:
+                state.fn_value = None
+                changed = True
+        if changed:
+            await self.publish_updates()
 
     def register_callback(self, callback: Callable[[], None]):
         self._callbacks.add(callback)
@@ -450,8 +559,8 @@ class BluettiDevice:
 
 
     async def _async_update_bluetooth(self):
-        # sync device state from bluetooth TODO
-        print('start sync device state')
+        # Upstream placeholder retained intentionally.
+        pass
 
     async def _async_update(self):
         api_client = self._api_client

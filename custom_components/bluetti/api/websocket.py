@@ -184,6 +184,19 @@ class StompListener:
             error = frame.headers['message'].replace("\\c", ":")
             error = json.loads(error)
 
+            if "upgrade required" in str(error.get("message", "")).casefold():
+                __LOGGER__.warning(
+                    "BLUETTI WebSocket disabled after server upgrade error "
+                    "msgCode=%s message=%s; REST/MQTT remain active",
+                    error.get("msgCode"), error.get("message"),
+                )
+                self.client.running = False
+                try:
+                    ws.close()
+                except Exception as close_err:
+                    __LOGGER__.debug("Error closing BLUETTI WebSocket: %s", close_err)
+                return
+
             match error['msgCode']:
                 case 400 | 403 | 600 | 805:
                     self.client.disconnect()
@@ -234,7 +247,10 @@ class StompListener:
         __LOGGER__.error("The BLUETTI WebSocket raised an error: %s", error)
 
     def on_close(self, ws, close_status_code, close_msg):
-        print(f"WebSocket disconnected. Status code: {close_status_code}, Message: {close_msg}")
+        __LOGGER__.debug(
+            "WebSocket disconnected. Status code: %s, Message: %s",
+            close_status_code, close_msg,
+        )
         # sleep 2 seconds
         time.sleep(2)
         __LOGGER__.debug(f"WebSocket 断开连接。状态码: {close_status_code}, 消息: {close_msg}")

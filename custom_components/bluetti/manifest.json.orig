@@ -1,0 +1,23 @@
+{
+  "domain": "bluetti",
+  "name": "BLUETTI",
+  "version": "1.0.5",
+  "ble_lib_version": 20260908,
+  "codeowners": [
+    "@bluetti-official"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "application_credentials",
+    "bluetooth_adapters"
+  ],
+  "bluetooth": [
+  ],
+  "documentation": "https://www.home-assistant.io/integrations/bluetti",
+  "homekit": {},
+  "iot_class": "local_polling",
+  "quality_scale": "bronze",
+  "requirements": ["pydantic", "stomper","websocket-client","crcmod"],
+  "ssdp": [],
+  "zeroconf": []
+}

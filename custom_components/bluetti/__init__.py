@@ -15,6 +15,7 @@ from homeassistant.helpers import storage
 from homeassistant.loader import async_get_integration
 
 from .models import BluettiData
+from .iot_client import BluettiIotClient
 from .oauth import AsyncConfigEntryAuth, AuthTokenRefresh
 from .api.bluetti import APPLICATION_PROFILE
 from .api.product_client import ProductClient
@@ -30,7 +31,9 @@ __LOGGER__ = logging.getLogger(__name__)
 
 # TODO List the platforms that you want to support.
 # For your initial PR, limit it to 1 platform. Platform.LIGHT,
-_PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.SWITCH, Platform.SELECT]
+_PLATFORMS: list[Platform] = [
+    Platform.SENSOR, Platform.SWITCH, Platform.SELECT, Platform.NUMBER, Platform.TEXT
+]
 
 # Create ConfigEntry type alias with ConfigEntryAuth or AsyncConfigEntryAuth object
 type BluettiConfigEntry = ConfigEntry[BluettiData]
@@ -157,17 +160,43 @@ async def async_setup_entry(hass: HomeAssistant, entry: BluettiConfigEntry) -> b
     hass.data.setdefault(DOMAIN, {})
     hass.data[DOMAIN].setdefault(entry.entry_id, {})
 
+    cloud_devices = [
+        device for device in bluetti_devices.devices
+        if device.control_mode == ControlMode.CLOUD
+    ]
+    iot_client = None
+    if cloud_devices:
+        iot_client = BluettiIotClient(
+            hass=hass,
+            http_session=httpSession,
+            access_token=access_token,
+            entry_id=entry.entry_id,
+            iot_username=entry.options.get("iot_username"),
+            iot_password=entry.options.get("iot_password"),
+            iot_phone_country=entry.options.get("iot_phone_country", ""),
+            iot_country=entry.options.get("iot_country", ""),
+        )
+
     for device in bluetti_devices.devices:
         device._api_client = product_client
         device.name = device.sn
         device._hass = hass
         device._entry = entry
         device._entry_id = entry.entry_id
+        if iot_client is not None and device.control_mode == ControlMode.CLOUD:
+            device._iot_client = iot_client
+            iot_client.register_device(device)
 
     hass.data[DOMAIN][entry.entry_id].update({
         "bluettiDevices": bluetti_devices,
         "stompClient": stomp_client,
+        "iotClient": iot_client,
     })
+
+    if iot_client is not None:
+        await iot_client.async_start()
+        for device in cloud_devices:
+            device.ensure_iot_battery_states()
 
     await hass.config_entries.async_forward_entry_setups(entry, _PLATFORMS)
 
@@ -198,6 +227,10 @@ def web_socket_message_handler(message: str):
 async def async_unload_entry(hass: HomeAssistant, entry: BluettiConfigEntry) -> bool:
     """Unload a config entry."""
 
+    data = hass.data.get(DOMAIN, {}).get(entry.entry_id)
+    if data and data.get("iotClient"):
+        await data["iotClient"].async_stop()
+
     # global LOCALIZATION_MANAGER
     # if LOCALIZATION_MANAGER:
     #     await LOCALIZATION_MANAGER.async_cleanup()
@@ -216,6 +249,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: BluettiConfigEntry) -> 
 
 async def async_remove_entry(hass, entry):
     """Handle removal of an entry."""
+    data = hass.data.get(DOMAIN, {}).get(entry.entry_id)
+    if data and data.get("iotClient"):
+        await data["iotClient"].async_stop()
     await disconnect_ws(hass, entry)
 
     # remove download file
