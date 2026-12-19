@@ -1,3 +1,19 @@
+# BLUETTI IoT for Home Assistant
+
+This independent fork combines official BLUETTI v1.0.6 with MQTT telemetry, battery pack sensors, UPS controls and six editable time slots on supported devices. Cloud MQTT requires Internet access. The upstream documentation below also describes features of the original editions.
+
+## Install the IoT edition
+
+1. Back up Home Assistant. Only one integration can manage the `bluetti` domain. If HACS manages another BLUETTI edition, remove that download first and keep your Home Assistant configuration entry.
+2. In HACS, add `https://github.com/desalvo/bluetti-home-assistant` as a custom repository of type **Integration**.
+3. Download the numbered IoT release (first version **1.0.6.1**). The default branch `main` tracks unmodified upstream.
+4. Restart Home Assistant. Check the existing devices or add BLUETTI if installing for the first time.
+5. For mobile-style MQTT authentication, enter your BLUETTI credentials in integration options and reload the entry. Verify telemetry and schedules before enabling automations. If necessary restore the backup.
+
+The IoT branch retains the original domain and entity unique IDs. Existing issues include partial updates if a time range write fails midway. Verify both endpoints in the BLUETTI app after an error.
+
+---
+
 # BLUETTI Integration for Home Assistant
 
 [🇨🇳 简体中文](./README_zh.md) | [🇩🇪 German](./README_de.md) | [🇫🇷 Français](./README_fr.md) | [🇬🇧 English](./README.md) | 
@@ -39,8 +55,8 @@ based on their needs. The core differences between the two editions are compared
 - ✅ Sleep Mode
 - ✅ PV Input Power
 - ✅ Grid Input Power
-- ✅ AC Ouput Power
-- ✅ DC Ouput Power
+- ✅ AC Output Power
+- ✅ DC Output Power
 
 ## 🎮 Power Station Support List
 
@@ -48,7 +64,7 @@ based on their needs. The core differences between the two editions are compared
 >
 > More power station models will be added in the future.
 
-| Power Station Model | Buesiness Name | Cloud Control | BLE Control | Inverter Status |  Battery SOC   | AC Switch | DC Switch | power switch | AC ECO | DC ECO | Work mode switch | Sleep Mode | PV Input Power | Grid Input Power | AC Output Power | DC Output Power | 
+| Power Station Model | Business Name  | Cloud Control | BLE Control | Inverter Status |  Battery SOC   | AC Switch | DC Switch | power switch | AC ECO | DC ECO | Work mode switch | Sleep Mode | PV Input Power | Grid Input Power | AC Output Power | DC Output Power | 
 |:-------------------:|:--------------:|:-------------:|:-----------:|:---------------:|:--------------:|:---------:|:---------:|:------------:|:------:|:------:|:----------------:|:----------:|:--------------:|:----------------:|:---------------:|:---------------:|
 |       AC200L        |     AC200L     |       ✅       |      ✅      |                 |       ✅        |     ✅     |      ✅     |             |   ✅    |   ✅    |        ✅         |            |       ✅        |        ✅         |        ✅        |        ✅        |
 |       AC200PL       |    AC200PL     |       ✅       |      ✅      |                 |       ✅        |     ✅     |      ✅     |             |   ✅    |   ✅    |        ✅         |            |       ✅        |        ✅         |        ✅        |        ✅        |
@@ -60,7 +76,7 @@ based on their needs. The core differences between the two editions are compared
 |      AORA30V2       |   AORA 30 V2   |       ✅       |      ✅      |                 |       ✅        |     ✅     |     ✅     |             |   ✅    |   ✅    |        ✅         |     ✅      |       ✅        |        ✅         |        ✅        |        ✅        |
 |      AORA100V2      |  AORA 100 V2   |       ✅       |      ✅      |                 |       ✅        |     ✅     |     ✅     |             |   ✅    |   ✅    |        ✅         |     ✅      |       ✅        |        ✅         |        ✅        |        ✅        |
 |       AORA200       |    AORA 200    |       ✅       |      ✅      |                 |       ✅        |     ✅     |     ✅     |             |   ✅    |   ✅    |        ✅         |     ✅      |       ✅        |        ✅         |        ✅        |        ✅        |
-|      AORA200V2      |  AORA 200 v2   |       ✅       |      ✅      |                 |       ✅        |     ✅     |     ✅     |             |   ✅    |   ✅    |        ✅         |     ✅      |       ✅        |        ✅         |        ✅        |        ✅        |
+|      AORA200V2      |  AORA 200 V2   |       ✅       |      ✅      |                 |       ✅        |     ✅     |     ✅     |             |   ✅    |   ✅    |        ✅         |     ✅      |       ✅        |        ✅         |        ✅        |        ✅        |
 |       AORA300       |    AORA 300    |       ✅       |      ✅      |                 |       ✅        |     ✅     |     ✅     |             |   ✅    |   ✅    |        ✅         |     ✅      |       ✅        |        ✅         |        ✅        |        ✅        |
 |       AORA320       |    AORA 320    |       ✅       |      ✅      |                 |       ✅        |     ✅     |     ✅     |             |   ✅    |   ✅    |        ✅         |     ✅      |       ✅        |        ✅         |        ✅        |        ✅        |
 |      Balco260       |    Balco260    |       ✅       |      ✅      |        ✅        |       ✅        |     ✅     |           |             |        |        |        ✅         |            |       ✅        |        ✅         |        ✅        |                 |
@@ -101,7 +117,7 @@ There are two ways to install `BLUETTI Power Station Integration`.
 2. Clone `BLUETTI Power Station Integration` github repository.
 
    ```bash
-   git clone https://github.com/bluetti-official/bluetti-home-assistant.git
+   git clone --branch IoT https://github.com/desalvo/bluetti-home-assistant.git
    ```
 
 3. Or download the integrated zip file and extract it to the custom integration
@@ -126,7 +142,7 @@ can be installed.
 
 2. Add repository and make the type selection:
    - **Repository**:
-     [https://github.com/bluetti-official/bluetti-home-assistant.git](https://github.com/bluetti-official/bluetti-home-assistant.git)
+     [https://github.com/desalvo/bluetti-home-assistant](https://github.com/desalvo/bluetti-home-assistant)
    - **Type:** Integration
 
 3. Then, on the "Integration" page of HACS, you can see the `BLUETTI`
@@ -142,7 +158,7 @@ can be installed.
    <img src="./doc/images/1-setting_devices_and_services.png" width="880">
 
 2. Click the "Add Integration" button, then search for the brand keyword
-   `bluetti`; select the `BLUETTI` integration to proceed with the OAUTH
+   `bluetti`; select the `BLUETTI` integration to proceed with the OAuth
    authorization login.
 
    <img src="./doc/images/2-search_and_add_integration.png" width="880">
@@ -152,11 +168,11 @@ can be installed.
 
    <img src="./doc/images/3-oauth_agree_to_connect_with_bluetti.png">
 
-4. Enter your BLUETTI account to authorize and login.
+4. Enter your BLUETTI account to authorize and log in.
 
    <img src="./doc/images/4-oauth_enter_bluetti_account.png">
 
-5. You must agree that `Home Assistant` link to your BLUETTI account.
+5. You must agree that `Home Assistant` can link to your BLUETTI account.
 
    <img src="./doc/images/5-oauth_link_account_to_ha.png">
 
@@ -188,12 +204,12 @@ can be installed.
 
 ## ❓ Frequently Asked Questions (FAQ)
 
-### Not found `BLUETTI Integration` after installation?
+### `BLUETTI Integration` not found after installation?
 
 Please check whether the `custom_components` path is correct and confirm whether
 the `Home Assistant` system has been restarted.
 
-### Always offline or failed connect to BLUETTI server?
+### Always offline, or failed to connect to the BLUETTI server?
 
 Please check the **network**, **ports** and **firewall** to ensure that
 `Home Assistant` can access the power station devices.
@@ -210,9 +226,9 @@ Please check the **network**, **ports** and **firewall** to ensure that
    
 ## Notice
 
-### Balco260 Self-consumption mode need connect the electricity meter
+### Balco260 self-consumption mode needs the electricity meter connected
 
 ## 📮 Support & Feedback
 
 💬 Have any problems or suggestions? Create an issue on GitHub:
-[https://github.com/bluetti-official/bluetti-home-assistant/issues](https://github.com/bluetti-official/bluetti-home-assistant/issues)
+[https://github.com/desalvo/bluetti-home-assistant/issues](https://github.com/desalvo/bluetti-home-assistant/issues)

@@ -1,0 +1,30 @@
+name: Publish BLUETTI IoT
+on:
+  push:
+    branches: [IoT]
+    paths:
+      - custom_components/bluetti/manifest.json
+      - .github/workflows/iot-release.yml
+permissions:
+  contents: write
+jobs:
+  release:
+    if: github.repository == 'desalvo/bluetti-home-assistant' && contains(github.event.head_commit.message, '[release-iot]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Validate and package the integration
+        run: |
+          python scripts/check_iot.py
+          sha256sum bluetti.zip > bluetti.zip.sha256
+      - name: Publish the exact IoT commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(jq -r .version custom_components/bluetti/manifest.json)
+          gh release create "v$version" --target "$GITHUB_SHA" --latest --title "BLUETTI IoT $version" --notes-file RELEASE-IoT.md bluetti.zip bluetti.zip.sha256

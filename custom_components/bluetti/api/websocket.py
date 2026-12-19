@@ -198,7 +198,7 @@ class StompListener:
                 return
 
             match error['msgCode']:
-                case 400 | 403 | 600 | 805:
+                case 400 | 403 | 600 | 800 | 805:
                     self.client.disconnect()
                     self.client.hass.bus.fire(EVENT_TOKEN_EXPIRED)
                     __LOGGER__.error("Websocket connection terminated: " + error['message'])
